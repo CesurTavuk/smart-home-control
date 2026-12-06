@@ -195,7 +195,7 @@ class MainActivity : Activity() {
     private fun showDashboard() {
         baseRoot()
         root.setPadding(dp(16), dp(12), dp(16), dp(16))
-        val wide = resources.configuration.screenWidthDp >= 600
+        val wide = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && resources.configuration.screenWidthDp >= 600
         val scroll = ScrollView(this).apply { isFillViewport = true }
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
@@ -278,7 +278,8 @@ class MainActivity : Activity() {
             if (!wide && index == 1) lp.topMargin = dp(10)
             ledRow.addView(ledCard, lp)
         }
-        page.addView(ledRow, matchWrap())
+        val ledRowParams = matchWrap().apply { bottomMargin = dp(14) }
+        page.addView(ledRow, ledRowParams)
 
         val musicCard = card()
         musicCard.addView(text("MÜZİK MODU", 13f, amber, true), matchWrap())
@@ -294,7 +295,8 @@ class MainActivity : Activity() {
         musicCard.addView(musicStatus, matchWrap())
         audioStartButton.setOnClickListener { requestAudioCapture() }
         audioStopButton.setOnClickListener { stopAudioCapture() }
-        page.addView(musicCard, matchWrap())
+        val musicCardParams = matchWrap().apply { bottomMargin = dp(14) }
+        page.addView(musicCard, musicCardParams)
 
         val query = smallButton("ARDUINO DURUMU")
         query.setOnClickListener { sendCommand("STATUS") }
