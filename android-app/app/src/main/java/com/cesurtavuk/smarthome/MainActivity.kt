@@ -86,7 +86,6 @@ class MainActivity : Activity() {
     private var audioThread: Thread? = null
     private var lastSent = intArrayOf(-1, -1)
     private var gauges = arrayOfNulls<GaugeView>(2)
-    private var sliders = arrayOfNulls<SeekBar>(2)
     private var previousBass = 0.0
     private var smoothedVolume = 0.0
     private var smoothedBass = 0.0
@@ -254,16 +253,8 @@ class MainActivity : Activity() {
             ledCard.addView(text(if (channel == 1) "ANA AYDINLATMA" else "İKİNCİ AYDINLATMA", 9f, muted, true), matchWrap())
             val gauge = GaugeView(this)
             gauges[index] = gauge
-            ledCard.addView(gauge, LinearLayout.LayoutParams(-1, dp(if (wide) 132 else 125)))
-            ledCard.addView(text("PARLAKLIK AYARI", 10f, muted, true), matchWrap())
-            val seek = SeekBar(this).apply { max = 100; progress = 0; isEnabled = false }
-            sliders[index] = seek
-            ledCard.addView(seek, matchWrap())
-            seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) { gauge.value = value }
-                override fun onStartTrackingTouch(bar: SeekBar?) {}
-                override fun onStopTrackingTouch(bar: SeekBar?) { sendCommand("SET $channel " + (bar?.progress ?: 0) + " 0") }
-            })
+            ledCard.addView(gauge, LinearLayout.LayoutParams(-1, dp(if (wide) 178 else 172)))
+            gauge.onValueCommitted = { value -> if (connected) sendCommand("SET $channel $value 0") else toast("Önce Arduino bağlantısı kur.") }
             val on = smallButton("AÇ")
             val half = smallButton("50%")
             val full = smallButton("100%")
@@ -472,7 +463,6 @@ class MainActivity : Activity() {
                 val value = parts[2].toIntOrNull() ?: return
                 if (channel in 1..2) {
                     gauges[channel - 1]?.value = value
-                    sliders[channel - 1]?.progress = value
                 }
             }
         }
@@ -508,8 +498,6 @@ class MainActivity : Activity() {
         runOnUiThread {
             gauges[0]?.value = safeOne
             gauges[1]?.value = safeTwo
-            sliders[0]?.progress = safeOne
-            sliders[1]?.progress = safeTwo
             musicStatus.text = "Sistem sesi analiz ediliyor · LED 1: $safeOne% · LED 2: $safeTwo%"
         }
     }
@@ -517,13 +505,11 @@ class MainActivity : Activity() {
     private fun setLed(channel: Int, value: Int) {
         sendCommand("SET $channel $value 0")
         gauges[channel - 1]?.value = value
-        sliders[channel - 1]?.progress = value
     }
 
     private fun updateConnectionUi(message: String? = null) {
         if (!::statusText.isInitialized) return
         statusText.text = message ?: if (connected) "Arduino bağlı" else "Bağlantı yok"
-        for (slider in sliders) slider?.isEnabled = connected
         if (::audioStartButton.isInitialized) audioStartButton.isEnabled = connected && !audioRunning
     }
 
@@ -788,17 +774,99 @@ class MainActivity : Activity() {
     private inner class GaugeView(context: Context) : View(context) {
         var value: Int = 0
             set(v) { field = v.coerceIn(0, 100); invalidate() }
-        private val track = Paint(3).apply { color = 0xFF35445A.toInt(); style = Paint.Style.STROKE; strokeWidth = dp(13).toFloat(); strokeCap = Paint.Cap.ROUND }
-        private val progress = Paint(3).apply { color = amber; style = Paint.Style.STROKE; strokeWidth = dp(13).toFloat(); strokeCap = Paint.Cap.ROUND }
-        private val label = Paint(3).apply { color = white; textSize = dp(27).toFloat(); textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD }
-        private val smallLabel = Paint(3).apply { color = muted; textSize = dp(10).toFloat(); textAlign = Paint.Align.CENTER }
+        var onValueCommitted: ((Int) -> Unit)? = null
+        private val track = Paint(3).apply {
+            color = 0xFF35445A.toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = dp(11).toFloat()
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val progress = Paint(3).apply {
+            color = amber
+            style = Paint.Style.STROKE
+            strokeWidth = dp(11).toFloat()
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val glow = Paint(3).apply {
+            color = 0x55F4BD35
+            style = Paint.Style.STROKE
+            strokeWidth = dp(19).toFloat()
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val label = Paint(3).apply {
+            color = white
+            textSize = dp(29).toFloat()
+            textAlign = Paint.Align.CENTER
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        private val smallLabel = Paint(3).apply {
+            color = muted
+            textSize = dp(10).toFloat()
+            textAlign = Paint.Align.CENTER
+            letterSpacing = 0.08f
+        }
+        private val knob = Paint(3).apply { color = amber; style = Paint.Style.FILL }
+        private val knobOutline = Paint(3).apply {
+            color = white
+            style = Paint.Style.STROKE
+            strokeWidth = dp(2).toFloat()
+        }
+        private fun arcRect(): RectF {
+            val left = dp(22).toFloat()
+            val right = width - dp(22).toFloat()
+            val centerY = height * 0.78f
+            val radiusY = height * 0.68f
+            return RectF(left, centerY - radiusY, right, centerY + radiusY)
+        }
+        private fun pointFor(percent: Int): Pair<Float, Float> {
+            val r = arcRect()
+            val angle = Math.toRadians(180.0 + percent.coerceIn(0, 100) * 1.8)
+            val cx = r.centerX()
+            val cy = r.centerY()
+            return Pair(cx + r.width() / 2f * cos(angle).toFloat(), cy + r.height() / 2f * sin(angle).toFloat())
+        }
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            val rect = RectF(dp(20).toFloat(), dp(14).toFloat(), width - dp(20).toFloat(), height * 1.58f)
-            canvas.drawArc(rect, 180f, 180f, false, track)
-            canvas.drawArc(rect, 180f, 180f * value / 100f, false, progress)
-            canvas.drawText("$value%", width / 2f, height - dp(24).toFloat(), label)
-            canvas.drawText("PARLAKLIK", width / 2f, height - dp(7).toFloat(), smallLabel)
+            val r = arcRect()
+            canvas.drawArc(r, 180f, 180f, false, track)
+            if (value > 0) {
+                canvas.drawArc(r, 180f, 180f * value / 100f, false, glow)
+                canvas.drawArc(r, 180f, 180f * value / 100f, false, progress)
+            }
+            val p = pointFor(value)
+            canvas.drawCircle(p.first, p.second, dp(7).toFloat(), knob)
+            canvas.drawCircle(p.first, p.second, dp(7).toFloat(), knobOutline)
+            val centerX = width / 2f
+            val valueY = height * 0.77f
+            canvas.drawText("$value%", centerX, valueY, label)
+            canvas.drawText("PARLAKLIK", centerX, valueY + dp(18), smallLabel)
+            canvas.drawText("DOKUN VE SÜRÜKLE", centerX, height - dp(3).toFloat(), smallLabel.apply { alpha = 150 })
+        }
+        private fun updateFromTouch(x: Float) {
+            val left = dp(22).toFloat()
+            val right = width - dp(22).toFloat()
+            value = (((x - left) / (right - left)) * 100f).toInt().coerceIn(0, 100)
+        }
+        override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+            when (event.action) {
+                android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE -> {
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    updateFromTouch(event.x)
+                    return true
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    updateFromTouch(event.x)
+                    onValueCommitted?.invoke(value)
+                    performClick()
+                    return true
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> return true
+            }
+            return true
+        }
+        override fun performClick(): Boolean {
+            super.performClick()
+            return true
         }
     }
 
