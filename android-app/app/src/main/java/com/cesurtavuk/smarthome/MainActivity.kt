@@ -138,15 +138,6 @@ class MainActivity : Activity() {
         content.addView(title, matchWrap())
         content.addView(text("İki LED kanalı · USB OTG · HC-05 · Sistem sesi", 14f, muted), matchWrap())
         content.addView(space(30))
-        val user = EditText(this).apply {
-            hint = "Kullanıcı adı"
-            setSingleLine(true)
-            setText("Smart Home")
-            setTextColor(white)
-            setHintTextColor(muted)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            setBackgroundColor(panel)
-        }
         val pass = EditText(this).apply {
             hint = "Şifre"
             inputType = 129
@@ -156,7 +147,6 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(12), dp(14), dp(12))
             setBackgroundColor(panel)
         }
-        content.addView(user, matchWrap())
         content.addView(space(12))
         content.addView(pass, matchWrap())
         loginButton = button("GİRİŞ YAP")
@@ -165,10 +155,9 @@ class MainActivity : Activity() {
         content.addView(space(12))
         content.addView(text("Giriş, mevcut Cloudflare Worker üzerinden doğrulanır. Şifre cihazda kalıcı olarak saklanmaz.", 12f, muted), matchWrap())
         loginButton.setOnClickListener {
-            val username = user.text.toString().trim()
             val password = pass.text.toString()
-            if (username != "Smart Home" || password.isBlank()) {
-                toast("Kullanıcı adı veya şifreyi kontrol et.")
+            if (password.isBlank()) {
+                toast("Şifreyi gir.")
                 return@setOnClickListener
             }
             loginButton.isEnabled = false
