@@ -803,7 +803,6 @@ class MainActivity : Activity() {
             color = muted
             textSize = dp(10).toFloat()
             textAlign = Paint.Align.CENTER
-            letterSpacing = 0.08f
         }
         private val knob = Paint(3).apply { color = amber; style = Paint.Style.FILL }
         private val knobOutline = Paint(3).apply {
