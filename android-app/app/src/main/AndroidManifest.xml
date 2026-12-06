@@ -9,7 +9,8 @@
     <application
         android:allowBackup="false"
         android:label="SMART HOME CONTROL"
-        android:icon="@drawable/ic_launcher"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
         <activity
