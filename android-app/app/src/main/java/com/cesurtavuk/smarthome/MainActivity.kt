@@ -202,101 +202,126 @@ class MainActivity : Activity() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
     }
 
+
     private fun showDashboard() {
         baseRoot()
-        val scroll = ScrollView(this)
+        root.setPadding(dp(16), dp(12), dp(16), dp(16))
+        val wide = resources.configuration.screenWidthDp >= 600
+        val scroll = ScrollView(this).apply { isFillViewport = true }
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        page.addView(text("SMART HOME CONTROL", 22f, amber, true), matchWrap())
-        page.addView(text("İki tek renk LED · Arduino Nano", 13f, muted), matchWrap())
-        page.addView(space(12))
-        statusText = text("Bağlantı yok", 13f, muted)
-        page.addView(statusText, matchWrap())
 
-        page.addView(sectionTitle("BAĞLANTI"))
-        connectionType = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("USB OTG", "HC-05 Bluetooth"))
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(4), 0, dp(12))
         }
-        page.addView(connectionType, matchWrap())
-        deviceSpinner = Spinner(this)
-        page.addView(deviceSpinner, matchWrap())
-        val refresh = button("AYGITLARI YENİLE")
-        val connect = button("BAĞLAN")
-        val disconnect = button("BAĞLANTIYI KES")
-        page.addView(row(refresh, connect, disconnect))
-        refresh.setOnClickListener { refreshDevices() }
-        connect.setOnClickListener { connectSelected() }
-        disconnect.setOnClickListener { disconnectHardware() }
-        connectionType.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-                refreshDevices()
-            }
-            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
-        }
-
-        page.addView(sectionTitle("LED KONTROLÜ"))
-        for (index in 0..1) {
-            val channel = index + 1
-            val card = card()
-            card.addView(text("💡 LED $channel", 18f, white, true), matchWrap())
-            val gauge = GaugeView(this)
-            gauges[index] = gauge
-            card.addView(gauge, LinearLayout.LayoutParams(-1, dp(145)))
-            val seek = SeekBar(this).apply { max = 100; progress = 0; isEnabled = false }
-            sliders[index] = seek
-            card.addView(seek, matchWrap())
-            seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
-                    gauge.value = value
-                }
-                override fun onStartTrackingTouch(bar: SeekBar?) {}
-                override fun onStopTrackingTouch(bar: SeekBar?) {
-                    sendCommand("SET $channel ${bar?.progress ?: 0} 0")
-                }
-            })
-            val on = button("AÇ")
-            val half = button("%50")
-            val full = button("%100")
-            val off = button("KAPAT")
-            page.addView(row(on, half, full, off))
-            on.setOnClickListener { setLed(channel, 100) }
-            half.setOnClickListener { setLed(channel, 50) }
-            full.setOnClickListener { setLed(channel, 100) }
-            off.setOnClickListener { setLed(channel, 0) }
-            page.addView(card)
-        }
-
-        page.addView(sectionTitle("🎵 MEDYA SESİNDEN MÜZİK MODU"))
-        page.addView(text("Mikrofon girişi açılmaz. Android medya oynatma yakalama özelliği kullanılır. Android, bu API için RECORD_AUDIO izin adını zorunlu tutar; bazı uygulamalar ses yakalamayı engelleyebilir.", 12f, muted), matchWrap())
-        musicMode = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Ritim", "Nefes", "Strobe", "Dalga", "Karışık"))
-        }
-        page.addView(musicMode, matchWrap())
-        audioStartButton = button("SİSTEM SESİNİ YAKALA")
-        audioStopButton = button("MÜZİK MODUNU DURDUR")
-        page.addView(row(audioStartButton, audioStopButton))
-        musicStatus = text("Müzik modu kapalı", 13f, muted)
-        page.addView(musicStatus, matchWrap())
-        audioStartButton.setOnClickListener { requestAudioCapture() }
-        audioStopButton.setOnClickListener { stopAudioCapture() }
-
-        page.addView(sectionTitle("SERİ DURUMU"))
-        val status = button("ARDUINO DURUMUNU SORGULA")
-        page.addView(status, matchWrap())
-        status.setOnClickListener { sendCommand("STATUS") }
-        page.addView(space(20))
-        val logout = button("ÇIKIŞ YAP")
-        page.addView(logout, matchWrap())
+        val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        heading.addView(text("SMART HOME CONTROL", if (wide) 25f else 21f, amber, true), matchWrap())
+        heading.addView(text("AKILLI AYDINLATMA PANELİ  ·  2 KANAL", 10f, muted, true), matchWrap())
+        header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+        val logout = smallButton("ÇIKIŞ")
+        header.addView(logout)
         logout.setOnClickListener {
             stopAudioCapture()
             disconnectHardware()
             token = ""
             showLogin()
         }
+        page.addView(header, matchWrap())
+
+        val connectionCard = card()
+        connectionCard.addView(text("BAĞLANTI MERKEZİ", 13f, amber, true), matchWrap())
+        statusText = text("●  Bağlantı yok", 12f, muted, true)
+        connectionCard.addView(statusText, matchWrap())
+        connectionType = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("USB OTG", "HC-05 Bluetooth"))
+        }
+        deviceSpinner = Spinner(this)
+        connectionCard.addView(row(
+            labeledControl("BAĞLANTI TÜRÜ", connectionType),
+            labeledControl("AYGIT", deviceSpinner)
+        ), matchWrap())
+        val refresh = smallButton("YENİLE")
+        val connect = button("BAĞLAN")
+        val disconnect = smallButton("KES")
+        connectionCard.addView(row(refresh, connect, disconnect), matchWrap())
+        refresh.setOnClickListener { refreshDevices() }
+        connect.setOnClickListener { connectSelected() }
+        disconnect.setOnClickListener { disconnectHardware() }
+        connectionType.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) { refreshDevices() }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
+        page.addView(connectionCard, matchWrap())
+
+        page.addView(sectionTitle("AYDINLATMA KONTROLÜ"))
+        val ledRow = LinearLayout(this).apply {
+            orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        }
+        for (index in 0..1) {
+            val channel = index + 1
+            val ledCard = card()
+            ledCard.addView(text("LED 0$channel", 16f, white, true), matchWrap())
+            ledCard.addView(text(if (channel == 1) "ANA AYDINLATMA" else "İKİNCİ AYDINLATMA", 9f, muted, true), matchWrap())
+            val gauge = GaugeView(this)
+            gauges[index] = gauge
+            ledCard.addView(gauge, LinearLayout.LayoutParams(-1, dp(if (wide) 132 else 125)))
+            ledCard.addView(text("PARLAKLIK AYARI", 10f, muted, true), matchWrap())
+            val seek = SeekBar(this).apply { max = 100; progress = 0; isEnabled = false }
+            sliders[index] = seek
+            ledCard.addView(seek, matchWrap())
+            seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) { gauge.value = value }
+                override fun onStartTrackingTouch(bar: SeekBar?) {}
+                override fun onStopTrackingTouch(bar: SeekBar?) { sendCommand("SET $channel " + (bar?.progress ?: 0) + " 0") }
+            })
+            val on = smallButton("AÇ")
+            val half = smallButton("50%")
+            val full = smallButton("100%")
+            val off = smallButton("KAPAT")
+            ledCard.addView(row(on, half, full, off), matchWrap())
+            on.setOnClickListener { setLed(channel, 100) }
+            half.setOnClickListener { setLed(channel, 50) }
+            full.setOnClickListener { setLed(channel, 100) }
+            off.setOnClickListener { setLed(channel, 0) }
+            val lp = LinearLayout.LayoutParams(if (wide) 0 else -1, -2, if (wide) 1f else 0f)
+            if (wide && index == 1) lp.marginStart = dp(10)
+            if (!wide && index == 1) lp.topMargin = dp(10)
+            ledRow.addView(ledCard, lp)
+        }
+        page.addView(ledRow, matchWrap())
+
+        val musicCard = card()
+        musicCard.addView(text("MÜZİK MODU", 13f, amber, true), matchWrap())
+        musicCard.addView(text("Mikrofon kullanılmadan cihazda oynatılan medya sesi analiz edilir.", 11f, muted), matchWrap())
+        musicMode = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Ritim", "Nefes", "Strobe", "Dalga", "Karışık"))
+        }
+        musicCard.addView(labeledControl("ANALİZ MODU", musicMode), matchWrap())
+        audioStartButton = button("SİSTEM SESİNİ YAKALA")
+        audioStopButton = smallButton("DURDUR")
+        musicCard.addView(row(audioStartButton, audioStopButton), matchWrap())
+        musicStatus = text("●  Müzik modu kapalı", 11f, muted)
+        musicCard.addView(musicStatus, matchWrap())
+        audioStartButton.setOnClickListener { requestAudioCapture() }
+        audioStopButton.setOnClickListener { stopAudioCapture() }
+        page.addView(musicCard, matchWrap())
+
+        val query = smallButton("ARDUINO DURUMU")
+        query.setOnClickListener { sendCommand("STATUS") }
+        page.addView(query, matchWrap())
+        page.addView(space(8))
         scroll.addView(page)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         refreshDevices()
         updateConnectionUi()
+    }
+
+    private fun labeledControl(label: String, control: View): LinearLayout {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(text(label, 9f, muted, true), matchWrap())
+        box.addView(control, matchWrap())
+        return box
     }
 
     private fun refreshDevices() {
@@ -700,14 +725,14 @@ class MainActivity : Activity() {
 
     private fun sectionTitle(value: String): TextView {
         val t = text(value, 15f, amber, true)
-        t.setPadding(0, dp(20), 0, dp(8))
+        t.setPadding(0, dp(14), 0, dp(7))
         return t
     }
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(14), dp(14), dp(14), dp(14))
-        setBackgroundColor(panel)
+        background = roundedBackground(panel, 14)
         val params = LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT)
         params.bottomMargin = dp(12)
         layoutParams = params
@@ -727,12 +752,30 @@ class MainActivity : Activity() {
 
     private fun button(label: String): Button = Button(this).apply {
         text = label
-        textSize = 12f
+        textSize = 11f
         isAllCaps = false
         setTextColor(0xFF171717.toInt())
-        setBackgroundColor(amber)
-        minHeight = dp(46)
+        background = roundedBackground(amber, 10)
+        minHeight = dp(42)
+        stateListAnimator = null
     }
+
+    private fun smallButton(label: String): Button = Button(this).apply {
+        text = label
+        textSize = 10f
+        isAllCaps = false
+        setTextColor(white)
+        background = roundedBackground(0xFF26364F.toInt(), 9)
+        minHeight = dp(38)
+        minWidth = 0
+        stateListAnimator = null
+    }
+
+    private fun roundedBackground(color: Int, radius: Int): android.graphics.drawable.Drawable =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+        }
 
     private fun text(value: String, size: Float, color: Int, bold: Boolean = false): TextView =
         TextView(this).apply {
