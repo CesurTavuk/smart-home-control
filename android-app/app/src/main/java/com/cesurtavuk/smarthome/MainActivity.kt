@@ -148,7 +148,7 @@ class MainActivity : Activity() {
             setBackgroundColor(panel)
         }
         val pass = EditText(this).apply {
-            hint = "CONTROL_TOKEN / şifre"
+            hint = "Şifre"
             inputType = 129
             setSingleLine(true)
             setTextColor(white)
@@ -186,7 +186,7 @@ class MainActivity : Activity() {
                     val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
                         ?.bufferedReader()?.use { it.readText() }.orEmpty()
                     ok = code in 200..299 && body.contains("\"ok\":true") && body.contains("\"target\"")
-                    if (!ok) error = "Giriş doğrulanamadı. Token veya Worker yanıtını kontrol et."
+                    if (!ok) error = "Giriş doğrulanamadı. Şifreyi kontrol et."
                     conn.disconnect()
                 } catch (_: Exception) { }
                 runOnUiThread {
